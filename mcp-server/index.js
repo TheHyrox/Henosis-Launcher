@@ -78,7 +78,7 @@ async function runAllFeatureTests() {
     // 1. Health & Connection check
     const health = await bridgeRequest("GET", "/health");
     record(
-      "App Health & Wayland Connection",
+      "App Health & Bridge Connection",
       health.ok === true,
       `App: ${health.name}, Version: ${health.version}, Environment: ${health.environment}`
     );
@@ -192,12 +192,12 @@ async function runAllFeatureTests() {
       `Navigated Home -> Steam, Pressed 'B' -> Returned to: ${backState.state?.screen?.kind}`
     );
 
-    // 11. Test Wayland Screenshot Capture via Spectacle
+    // 11. Test Native Screenshot Capture (Spectacle on Wayland / screencapture on macOS)
     const screenshotPath = "/tmp/henosis_wayland_test.png";
     const shot = await bridgeRequest("POST", "/screenshot", { path: screenshotPath });
     const shotExists = fs.existsSync(screenshotPath) && fs.statSync(screenshotPath).size > 1000;
     record(
-      "Wayland Native Screenshot Capture",
+      "Native Screenshot Capture",
       shot.ok && shotExists,
       `Saved ${shotExists ? fs.statSync(screenshotPath).size : 0} bytes to ${screenshotPath}`
     );
@@ -213,7 +213,7 @@ async function runAllFeatureTests() {
 const TOOLS = [
   {
     name: "henosis_status",
-    description: "Check connection and health status of the running Henosis Launcher Wayland app.",
+    description: "Check connection and health status of the running Henosis Launcher app.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -257,7 +257,7 @@ const TOOLS = [
   },
   {
     name: "henosis_eval_js",
-    description: "Evaluate arbitrary JavaScript inside the Henosis Launcher WebKitGTK window.",
+    description: "Evaluate arbitrary JavaScript inside the Henosis Launcher webview window.",
     inputSchema: {
       type: "object",
       properties: {
@@ -271,7 +271,7 @@ const TOOLS = [
   },
   {
     name: "henosis_capture_screenshot",
-    description: "Capture a screenshot of the running Wayland application using KDE Wayland spectacle.",
+    description: "Capture a screenshot of the running application (KDE Wayland spectacle or macOS screencapture).",
     inputSchema: {
       type: "object",
       properties: {

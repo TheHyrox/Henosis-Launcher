@@ -100,7 +100,7 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle) {
                 "ok": true,
                 "name": "henosis-launcher",
                 "version": "0.1.0",
-                "environment": "wayland"
+                "environment": if cfg!(target_os = "macos") { "macos" } else { "wayland" }
             })
             .to_string(),
         ),
@@ -194,6 +194,13 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle) {
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("/tmp/henosis_screenshot.png"));
 
+            #[cfg(target_os = "macos")]
+            let res = Command::new("screencapture")
+                .arg("-x")
+                .arg(&target_path)
+                .status();
+
+            #[cfg(not(target_os = "macos"))]
             let res = Command::new("spectacle")
                 .arg("-b")
                 .arg("-n")

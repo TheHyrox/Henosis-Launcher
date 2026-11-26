@@ -5,13 +5,15 @@ use std::path::{Path, PathBuf};
 use crate::models::ScannedGame;
 use crate::vdf;
 
-/// Candidate Steam installation roots on Linux.
+/// Candidate Steam installation roots on Linux and macOS.
 pub fn find_steam_root(custom: Option<&str>) -> Option<PathBuf> {
     let home = dirs::home_dir()?;
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(c) = custom {
         candidates.push(PathBuf::from(c));
     }
+    #[cfg(target_os = "macos")]
+    candidates.push(home.join("Library/Application Support/Steam"));
     candidates.push(home.join(".local/share/Steam"));
     candidates.push(home.join(".steam/steam"));
     candidates.push(home.join(".steam/root"));
