@@ -1,7 +1,7 @@
 // Controller-navigable filesystem browser for picking ROM folders, emulator binaries,
 // BIOS directories, and per-game config files without touching a mouse or keyboard.
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api, DirListing, formatBytes, Place } from "../api";
 import { usePad } from "../input";
 import { useStore } from "../store";
@@ -14,6 +14,8 @@ export const FileBrowserModal: React.FC = () => {
   const [pane, setPane] = useState<"places" | "entries">("entries");
   const [placeIdx, setPlaceIdx] = useState(0);
   const [entryIdx, setEntryIdx] = useState(0);
+  const placesRef = useRef<HTMLElement | null>(null);
+  const entriesRef = useRef<HTMLElement | null>(null);
 
   const loadDir = async (path: string | null, hidden = showHidden) => {
     if (!fileBrowserModal) return;
@@ -32,6 +34,14 @@ export const FileBrowserModal: React.FC = () => {
     setPane("entries");
     loadDir(fileBrowserModal.initialPath ?? null, showHidden);
   }, [fileBrowserModal]);
+
+  useEffect(() => {
+    const container = pane === "places" ? placesRef.current : entriesRef.current;
+    const focusedEl = container?.querySelector<HTMLElement>(".focused");
+    if (focusedEl) {
+      focusedEl.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
+    }
+  }, [pane, placeIdx, entryIdx, listing?.path]);
 
   usePad(
     (btn) => {
@@ -148,7 +158,7 @@ export const FileBrowserModal: React.FC = () => {
         </div>
 
         <div className="fb-body">
-          <aside className={`fb-places ${pane === "places" ? "active-pane" : ""}`}>
+          <aside className={`fb-places ${pane === "places" ? "active-pane" : ""}`} ref={placesRef}>
             <div className="fb-section-title">Quick Places</div>
             {places.map((p, idx) => (
               <button
@@ -165,7 +175,7 @@ export const FileBrowserModal: React.FC = () => {
             ))}
           </aside>
 
-          <section className={`fb-entries ${pane === "entries" ? "active-pane" : ""}`}>
+          <section className={`fb-entries ${pane === "entries" ? "active-pane" : ""}`} ref={entriesRef}>
             {entries.length === 0 ? (
               <div className="fb-empty">
                 No {fileBrowserModal.pickMode === "dir" ? "subfolders" : "items"} in this directory.

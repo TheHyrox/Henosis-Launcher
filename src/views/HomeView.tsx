@@ -22,6 +22,7 @@ export const HomeView: React.FC = () => {
     platforms,
     homeIndex,
     setHomeIndex,
+    setActiveHomePlatformId,
     navigate,
     triggerScan,
     appSettings,
@@ -50,6 +51,10 @@ export const HomeView: React.FC = () => {
 
   const clampedHome = Math.min(homeIndex, Math.max(0, filteredPlatforms.length - 1));
   const activePlatform = filteredPlatforms[clampedHome] || filteredPlatforms[0] || null;
+
+  useEffect(() => {
+    setActiveHomePlatformId(activePlatform?.id ?? null);
+  }, [activePlatform?.id, setActiveHomePlatformId]);
 
   useEffect(() => {
     if (!trackRef.current) return;

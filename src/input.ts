@@ -217,8 +217,12 @@ function handleReleaseWithArbitration(button: PadButton) {
 }
 
 export function initInputBus() {
-  (window as any).__HENOSIS_DISPATCH_PAD = dispatch;
-  (window as any).__NEXUS_DISPATCH_PAD = dispatch;
+  (window as any).__HENOSIS_DISPATCH_PAD = (btn: PadButton, repeat = false) =>
+    handlePressWithArbitration(btn, repeat);
+  (window as any).__NEXUS_DISPATCH_PAD = (btn: PadButton, repeat = false) =>
+    handlePressWithArbitration(btn, repeat);
+  (window as any).__HENOSIS_RELEASE_PAD = (btn: PadButton) =>
+    handleReleaseWithArbitration(btn);
   if (initialized) return;
   initialized = true;
 

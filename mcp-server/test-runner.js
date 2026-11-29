@@ -151,10 +151,13 @@ async function main() {
     const steamState = await bridgeRequest("GET", "/state");
     const hasCenterCover = steamState.state?.hasCenterCover;
     const centerTransform = steamState.state?.centerCoverTransform || "";
-    const isElevatedAndScaled = centerTransform.includes("scale(1.42)") || centerTransform.includes("translateZ(170px)");
+    const isElevatedAndScaled =
+      centerTransform.startsWith("threejs-canvas(") ||
+      centerTransform.includes("scale(1.42)") ||
+      centerTransform.includes("translateZ(170px)");
     record(
       "3D Cover Flow Carousel: Taller Stage & Uniform Scaling",
-      hasCenterCover && isElevatedAndScaled,
+      hasCenterCover && isElevatedAndScaled && (steamState.state?.coverflowCount || 0) > 0,
       `Center transform: "${centerTransform}", Cards rendered: ${steamState.state?.coverflowCount}`
     );
 

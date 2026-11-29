@@ -3,6 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import { mediaSrc, SessionStatus } from "../api";
+import { usePad } from "../input";
 import { useStore } from "../store";
 
 export const SessionDock: React.FC = () => {
@@ -25,6 +26,25 @@ export const SessionDock: React.FC = () => {
     : sessionError
       ? "ERROR"
       : "IDLE";
+
+  usePad(
+    (btn) => {
+      if (status !== "ERROR" || !sessionError) return false;
+      if (btn === "a") {
+        const gid = sessionError.gameId;
+        setSessionError(null);
+        navigate({ kind: "game", gameId: gid, initialTab: "sessions" });
+        return true;
+      }
+      if (btn === "b") {
+        setSessionError(null);
+        return true;
+      }
+      return false;
+    },
+    15,
+    status === "ERROR" && Boolean(sessionError)
+  );
 
   useEffect(() => {
     if (!running || status !== "RUNNING") {

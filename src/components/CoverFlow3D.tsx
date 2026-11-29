@@ -1003,6 +1003,8 @@ export const CoverFlow3D: React.FC<CoverFlow3DProps> = ({
     <div
       ref={containerRef}
       className="coverflow-3d-canvas-host"
+      data-coverflow-count={games.length}
+      data-focus-idx={focusIdx}
       style={{
         position: "relative",
         width: "100%",

@@ -152,13 +152,25 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle) {
         ("POST", "/input") => {
             let json: serde_json::Value = serde_json::from_str(&body_str).unwrap_or_default();
             let button = json["button"].as_str().unwrap_or("a");
-            let js = format!("if (window.__HENOSIS_DISPATCH_PAD) {{ window.__HENOSIS_DISPATCH_PAD('{}', false); }} else if (window.__NEXUS_DISPATCH_PAD) {{ window.__NEXUS_DISPATCH_PAD('{}', false); }}", button, button);
+            let release = json["release"].as_bool().unwrap_or(false);
+            let escaped_btn = serde_json::to_string(button).unwrap_or_else(|_| "\"a\"".to_string());
+            let js = if release {
+                format!(
+                    "if (window.__HENOSIS_RELEASE_PAD) {{ window.__HENOSIS_RELEASE_PAD({}); }}",
+                    escaped_btn
+                )
+            } else {
+                format!(
+                    "if (window.__HENOSIS_DISPATCH_PAD) {{ window.__HENOSIS_DISPATCH_PAD({}, false); }} else if (window.__NEXUS_DISPATCH_PAD) {{ window.__NEXUS_DISPATCH_PAD({}, false); }}",
+                    escaped_btn, escaped_btn
+                )
+            };
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.eval(&js);
                 (
                     "200 OK",
                     "application/json",
-                    serde_json::json!({ "ok": true, "dispatched": button }).to_string(),
+                    serde_json::json!({ "ok": true, "dispatched": button, "release": release }).to_string(),
                 )
             } else {
                 (
@@ -193,13 +205,20 @@ fn handle_connection(mut stream: TcpStream, app: AppHandle) {
                 .as_str()
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("/tmp/henosis_screenshot.png"));
+            let focus = json["focus"].as_bool().unwrap_or(true);
+            let active_window = json["active_window"].as_bool().unwrap_or(false);
 
-            let res = Command::new("spectacle")
-                .arg("-b")
-                .arg("-n")
-                .arg("-o")
-                .arg(&target_path)
-                .status();
+            if focus {
+                crate::window::show(&app);
+                thread::sleep(Duration::from_millis(350));
+            }
+
+            let mut cmd = Command::new("spectacle");
+            cmd.arg("-b").arg("-n");
+            if active_window {
+                cmd.arg("-a");
+            }
+            let res = cmd.arg("-o").arg(&target_path).status();
 
             match res {
                 Ok(s) if s.success() => (

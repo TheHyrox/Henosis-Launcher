@@ -50,6 +50,7 @@ interface Store {
   screen: Screen;
   history: Screen[];
   homeIndex: number;
+  activeHomePlatformId: string | null;
   platformFocus: Record<string, number>;
   platformViewMode: "coverflow" | "grid";
   totalPlaytimeSeconds: number;
@@ -80,6 +81,7 @@ interface Store {
   back: () => void;
   goHome: () => void;
   setHomeIndex: (idx: number) => void;
+  setActiveHomePlatformId: (id: string | null) => void;
   setPlatformFocus: (platformId: string, idx: number) => void;
   setPlatformViewMode: (mode: "coverflow" | "grid") => void;
   togglePlatformViewMode: () => void;
@@ -109,6 +111,7 @@ export const useStore = create<Store>((set, get) => ({
   screen: { kind: "home" },
   history: [],
   homeIndex: 0,
+  activeHomePlatformId: null,
   platformFocus: {},
   platformViewMode: "coverflow",
   totalPlaytimeSeconds: 0,
@@ -194,6 +197,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   setHomeIndex: (idx) => set({ homeIndex: idx }),
+  setActiveHomePlatformId: (id) => set({ activeHomePlatformId: id }),
   setPlatformFocus: (platformId, idx) =>
     set((s) => ({ platformFocus: { ...s.platformFocus, [platformId]: idx } })),
   setPlatformViewMode: (mode) => set({ platformViewMode: mode }),

@@ -349,6 +349,14 @@ export const PlatformView: React.FC<{ platformId: string }> = ({ platformId }) =
         return true;
       }
       if (btn === "rt") {
+        cyclePlatform(1);
+        return true;
+      }
+      if (btn === "up") {
+        setSortIdx((i) => (i - 1 + SORTS.length) % SORTS.length);
+        return true;
+      }
+      if (btn === "down") {
         setSortIdx((i) => (i + 1) % SORTS.length);
         return true;
       }

@@ -75,6 +75,11 @@ export const SettingsView: React.FC<{ initialSection?: SectionId }> = ({
   const [secIdx, setSecIdx] = useState(() =>
     Math.max(0, SECTIONS.findIndex((s) => s.id === initialSection))
   );
+
+  useEffect(() => {
+    const idx = SECTIONS.findIndex((s) => s.id === initialSection);
+    if (idx !== -1) setSecIdx(idx);
+  }, [initialSection]);
   const [scanDirs, setScanDirs] = useState<ScanDir[]>([]);
   const [emuDirs, setEmuDirs] = useState<string[]>([]);
   const [platConfigs, setPlatConfigs] = useState<Record<string, PlatformConfig>>({});

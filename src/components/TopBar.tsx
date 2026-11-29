@@ -63,6 +63,7 @@ export const TopBar: React.FC = () => {
     platforms,
     platformDefs,
     homeIndex,
+    activeHomePlatformId,
     navigate,
     goHome,
     triggerScan,
@@ -95,7 +96,13 @@ export const TopBar: React.FC = () => {
 
   const handleOpenLibrary = () => {
     if (screen.kind === "platform") return;
-    const targetPlat = platforms[homeIndex] || platforms[0] || platformDefs[0];
+    const targetPlat =
+      (activeHomePlatformId &&
+        (platforms.find((p) => p.id === activeHomePlatformId) ||
+          platformDefs.find((p) => p.id === activeHomePlatformId))) ||
+      platforms[homeIndex] ||
+      platforms[0] ||
+      platformDefs[0];
     if (targetPlat) {
       navigate({ kind: "platform", platformId: targetPlat.id });
     }

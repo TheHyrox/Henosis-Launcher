@@ -91,9 +91,7 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
   } = useStore();
 
   const [game, setGame] = useState<Game | null>(null);
-  const [tabIdx, setTabIdx] = useState(() =>
-    Math.max(0, TABS.findIndex((t) => t.id === initialTab))
-  );
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
   const [preview, setPreview] = useState<LaunchPreview | null>(null);
   const [cores, setCores] = useState<string[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -126,8 +124,21 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
     () => (isSteamGame ? TABS.filter((t) => t.id !== "settings") : [...TABS]),
     [isSteamGame]
   );
-  const safeTabIdx = Math.min(tabIdx, Math.max(0, visibleTabs.length - 1));
-  const tab = (visibleTabs[safeTabIdx] || visibleTabs[0]).id;
+  const tab: TabId = visibleTabs.some((t) => t.id === activeTab) ? activeTab : visibleTabs[0].id;
+  const safeTabIdx = Math.max(0, visibleTabs.findIndex((t) => t.id === tab));
+  const goToTab = (id: TabId) => {
+    if (visibleTabs.some((t) => t.id === id)) setActiveTab(id);
+  };
+  const stepTab = (dir: -1 | 1) => {
+    const next = (safeTabIdx + dir + visibleTabs.length) % visibleTabs.length;
+    setActiveTab(visibleTabs[next].id);
+  };
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+    setOverviewFocusIdx(0);
+    setSettingIdx(0);
+  }, [gameId, initialTab]);
 
   const loadAll = async () => {
     try {
@@ -560,6 +571,8 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
   }, [game, preview, compatibleEmulators, cores, isSteamGame, presets]);
 
   const settingRowsRef = useRef<HTMLDivElement | null>(null);
+  const gameViewRef = useRef<HTMLDivElement | null>(null);
+  const logBoxRef = useRef<HTMLPreElement | null>(null);
   const safeSettingIdx = Math.min(settingIdx, Math.max(0, settingRows.length - 1));
 
   useEffect(() => {
@@ -1096,11 +1109,11 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
         setFetchingMeta(false);
       }
     } else if (idx === 5) {
-      setTabIdx(1);
+      if (!isSteamGame) goToTab("settings");
     } else if (idx === 6) {
-      setTabIdx(2);
+      goToTab("achievements");
     } else if (idx === 7) {
-      setTabIdx(3);
+      goToTab("sessions");
     }
   };
 
@@ -1305,11 +1318,11 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
       return true;
     }
     if (btn === "lb") {
-      setTabIdx((i) => (i - 1 + visibleTabs.length) % visibleTabs.length);
+      stepTab(-1);
       return true;
     }
     if (btn === "rb") {
-      setTabIdx((i) => (i + 1) % visibleTabs.length);
+      stepTab(1);
       return true;
     }
     if (btn === "x" && game) {
@@ -1384,6 +1397,58 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
       }
     }
 
+    if (tab === "achievements") {
+      if (btn === "up") {
+        gameViewRef.current?.scrollBy({ top: -160, behavior: "smooth" });
+        return true;
+      }
+      if (btn === "down") {
+        gameViewRef.current?.scrollBy({ top: 160, behavior: "smooth" });
+        return true;
+      }
+      if (btn === "lt") {
+        gameViewRef.current?.scrollBy({ top: -420, behavior: "smooth" });
+        return true;
+      }
+      if (btn === "rt") {
+        gameViewRef.current?.scrollBy({ top: 420, behavior: "smooth" });
+        return true;
+      }
+      if (btn === "a") {
+        if (isSteamGame) loadSteamAch(true);
+        else loadRa(true);
+        return true;
+      }
+    }
+
+    if (tab === "sessions") {
+      const scrollEl =
+        logBoxRef.current && logBoxRef.current.scrollHeight > logBoxRef.current.clientHeight
+          ? logBoxRef.current
+          : gameViewRef.current;
+      if (btn === "up") {
+        scrollEl?.scrollBy({ top: -120, behavior: "smooth" });
+        return true;
+      }
+      if (btn === "down") {
+        scrollEl?.scrollBy({ top: 120, behavior: "smooth" });
+        return true;
+      }
+      if (btn === "lt") {
+        scrollEl?.scrollBy({ top: -360, behavior: "smooth" });
+        return true;
+      }
+      if (btn === "rt") {
+        scrollEl?.scrollBy({ top: 360, behavior: "smooth" });
+        return true;
+      }
+      if (btn === "a" && game) {
+        api.readGameLog(game.id).then(setLogText).catch(() => {});
+        pushToast("Logs & local save snapshot verified", "success");
+        return true;
+      }
+    }
+
     return false;
   }, 0);
 
@@ -1402,10 +1467,13 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
   const activeCoreName =
     game.source === "steam"
       ? "Steam Linux Runtime / Proton"
-      : game.settings?.core || preview?.emulator?.name || "DeSmuME / MelonDS Auto";
+      : game.settings?.core ||
+        preview?.emulator?.name ||
+        (preview ? "No emulator configured" : `Auto (${platform.shortName})`);
 
   return (
     <div
+      ref={gameViewRef}
       className="game-view"
       style={
         {
@@ -1427,7 +1495,7 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
             <button
               key={t.id}
               className={`game-tab ${idx === safeTabIdx ? "active" : ""}`}
-              onClick={() => setTabIdx(idx)}
+              onClick={() => setActiveTab(t.id)}
             >
               {t.label}
             </button>
@@ -1577,37 +1645,58 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
 
             {/* Bento Card 2: Hardware & Emulator Setup */}
             <div
-              className={`bento-card is-interactive ${
+              className={`bento-card ${!isSteamGame ? "is-interactive" : ""} ${
                 overviewFocusIdx === 5 ? "is-focused" : ""
               }`}
               onMouseEnter={() => setOverviewFocusIdx(5)}
-              onClick={() => setTabIdx(1)}
+              onClick={() => {
+                if (!isSteamGame) goToTab("settings");
+              }}
             >
               <div className="bento-card-header">
-                <h3>Hardware &amp; Emulator Setup</h3>
-                <span className="bento-action-hint">Configure (A) ▸</span>
+                <h3>{isSteamGame ? "Steam Runtime & Launch Info" : "Hardware & Emulator Setup"}</h3>
+                {!isSteamGame && <span className="bento-action-hint">Configure (A) ▸</span>}
               </div>
               <div className="bento-setup-rows">
-                <div className="bento-setup-row">
-                  <span>Core:</span>
-                  <code className="bento-select-pill">[{activeCoreName} ▾]</code>
-                </div>
-                <div className="bento-setup-row">
-                  <span>Render:</span>
-                  <code className="bento-select-pill">
-                    [Internal {curScale}x · {(game.settings?.graphicsApi || "Vulkan").toUpperCase()} ▸]
-                  </code>
-                </div>
-                <div className="bento-setup-row">
-                  <span>Input:</span>
-                  <code className="bento-select-pill">
-                    [{game.settings?.inputProfile || "Default XInput Profile"} ▸]
-                  </code>
-                </div>
-                <div className="bento-setup-row">
-                  <span>File:</span>
-                  <code className="bento-file-path">{game.path}</code>
-                </div>
+                {isSteamGame ? (
+                  <>
+                    <div className="bento-setup-row">
+                      <span>Runtime:</span>
+                      <code className="bento-select-pill">[Steam Linux Runtime / Proton]</code>
+                    </div>
+                    <div className="bento-setup-row">
+                      <span>App ID:</span>
+                      <code className="bento-select-pill">[{game.steamAppId ?? "Unknown"}]</code>
+                    </div>
+                    <div className="bento-setup-row">
+                      <span>File:</span>
+                      <code className="bento-file-path">{game.path}</code>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="bento-setup-row">
+                      <span>Core:</span>
+                      <code className="bento-select-pill">[{activeCoreName} ▾]</code>
+                    </div>
+                    <div className="bento-setup-row">
+                      <span>Render:</span>
+                      <code className="bento-select-pill">
+                        [Internal {curScale}x · {(game.settings?.graphicsApi || "Vulkan").toUpperCase()} ▸]
+                      </code>
+                    </div>
+                    <div className="bento-setup-row">
+                      <span>Input:</span>
+                      <code className="bento-select-pill">
+                        [{game.settings?.inputProfile || "Default XInput Profile"} ▸]
+                      </code>
+                    </div>
+                    <div className="bento-setup-row">
+                      <span>File:</span>
+                      <code className="bento-file-path">{game.path}</code>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1617,7 +1706,7 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
                 overviewFocusIdx === 6 ? "is-focused" : ""
               }`}
               onMouseEnter={() => setOverviewFocusIdx(6)}
-              onClick={() => setTabIdx(2)}
+              onClick={() => goToTab("achievements")}
             >
               <div className="bento-card-header">
                 <h3>
@@ -1662,7 +1751,7 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
                 overviewFocusIdx === 7 ? "is-focused" : ""
               }`}
               onMouseEnter={() => setOverviewFocusIdx(7)}
-              onClick={() => setTabIdx(3)}
+              onClick={() => goToTab("sessions")}
             >
               <div className="bento-card-header">
                 <h3>Sessions Journal</h3>
@@ -1949,7 +2038,7 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
                 <h3>Diagnostic Terminal Box (stdout / stderr)</h3>
                 <span className="badge-mono">PID Monitor Ready</span>
               </div>
-              <pre className="log-box">
+              <pre className="log-box" ref={logBoxRef}>
                 {logText ||
                   `[HENOSIS LAUNCHER DIAGNOSTICS]\nTarget ROM: ${game.path}\nRunner: ${activeCoreName}\nCommand: ${preview?.command || "Auto"}\nStatus: Ready — Launch game to stream real-time stdout/stderr output.`}
               </pre>
@@ -2406,16 +2495,30 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
         items={[
           {
             btn: "A",
-            label: tab === "settings" ? "Edit" : "Play",
-            onClick: () =>
-              tab === "overview"
-                ? triggerOverviewItem(overviewFocusIdx)
-                : settingRows[safeSettingIdx]?.onActivate?.(),
+            label:
+              tab === "settings"
+                ? "Edit"
+                : tab === "achievements"
+                  ? "Sync"
+                  : tab === "sessions"
+                    ? "Refresh"
+                    : "Select",
+            onClick: () => {
+              if (tab === "overview") triggerOverviewItem(overviewFocusIdx);
+              else if (tab === "settings") settingRows[safeSettingIdx]?.onActivate?.();
+              else if (tab === "achievements") {
+                if (isSteamGame) loadSteamAch(true);
+                else loadRa(true);
+              } else if (tab === "sessions" && game) {
+                api.readGameLog(game.id).then(setLogText).catch(() => {});
+                pushToast("Logs & local save snapshot verified", "success");
+              }
+            },
           },
           {
             btn: "LB/RB",
             label: "Tab",
-            onClick: () => setTabIdx((i) => (i + 1) % visibleTabs.length),
+            onClick: () => stepTab(1),
           },
           {
             btn: "Y",

@@ -46,21 +46,41 @@ export const App: React.FC = () => {
       const envEl = document.querySelector(".env-container") || document.querySelector(".console-environment");
       const coverflowItems = document.querySelectorAll(".coverflow-item");
       const centerItem = document.querySelector(".coverflow-item.is-center");
+      const cfHost = document.querySelector(".coverflow-3d-canvas-host");
+      const cfCanvas = cfHost?.querySelector("canvas") as HTMLCanvasElement | null;
+      const cfRect = cfCanvas ? cfCanvas.getBoundingClientRect() : null;
+      const cfCount = cfHost
+        ? Number(cfHost.getAttribute("data-coverflow-count") || 0)
+        : coverflowItems.length;
       const focusedConsoleCard = document.querySelector(".console-hero-card.is-focused");
+      const activePlatObj =
+        (store.activeHomePlatformId &&
+          store.platforms.find((p) => p.id === store.activeHomePlatformId)) ||
+        store.platforms[store.homeIndex] ||
+        null;
       return {
         screen: store.screen,
         platformViewMode: store.platformViewMode,
         platformsCount: store.platforms.length,
         homeIndex: store.homeIndex,
-        activePlatform: store.platforms[store.homeIndex]?.id || null,
-        activePlatformName: store.platforms[store.homeIndex]?.name || null,
+        activePlatform: activePlatObj?.id || null,
+        activePlatformName: activePlatObj?.name || null,
         running: store.running,
         quickMenu: store.quickMenuOpen,
         showEmptyPlatforms: store.appSettings.showEmptyPlatforms,
         envClassName: envEl ? envEl.className : null,
-        coverflowCount: coverflowItems.length,
-        hasCenterCover: !!centerItem,
-        centerCoverTransform: centerItem ? (centerItem as HTMLElement).style.transform : null,
+        coverflowCount: cfCount,
+        hasCenterCover:
+          Boolean(centerItem) ||
+          (Boolean(cfRect) && cfRect!.width > 0 && cfRect!.height > 0 && cfCount > 0),
+        centerCoverTransform: centerItem
+          ? (centerItem as HTMLElement).style.transform
+          : cfRect && cfRect.width > 0
+            ? `threejs-canvas(${Math.round(cfRect.width)}x${Math.round(cfRect.height)})`
+            : null,
+        coverflowCanvas: cfRect
+          ? { width: Math.round(cfRect.width), height: Math.round(cfRect.height) }
+          : null,
         focusedConsoleTitle: focusedConsoleCard
           ? focusedConsoleCard.querySelector(".hero-card-title")?.textContent || null
           : null,
@@ -162,7 +182,7 @@ export const App: React.FC = () => {
         {screen.kind === "home" && <HomeView />}
         {screen.kind === "platform" && <PlatformView platformId={screen.platformId} />}
         {screen.kind === "game" && (
-          <GameView gameId={screen.gameId} initialTab={screen.initialTab} />
+          <GameView key={screen.gameId} gameId={screen.gameId} initialTab={screen.initialTab} />
         )}
         {screen.kind === "settings" && <SettingsView initialSection={screen.section} />}
       </div>
