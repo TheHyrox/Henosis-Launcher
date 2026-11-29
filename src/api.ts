@@ -2,6 +2,9 @@
 
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 
+export const isMacOS =
+  typeof navigator !== "undefined" && /Mac|Darwin/i.test(navigator.platform || navigator.userAgent);
+
 export type ArtStyle =
   | "cart-nes"
   | "cart-snes"
@@ -165,7 +168,7 @@ export interface Emulator {
   preset: string;
   name: string;
   exec: string;
-  kind: "binary" | "flatpak" | "appimage";
+  kind: "binary" | "flatpak" | "appimage" | "app";
   version: string | null;
   platforms: string[];
   args: string;
@@ -180,6 +183,7 @@ export interface Preset {
   binaries: string[];
   flatpaks: string[];
   appimages: string[];
+  macosApps?: string[];
   args: string;
   supports: string[];
   notes: string;

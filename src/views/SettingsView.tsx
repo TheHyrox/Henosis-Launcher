@@ -4,7 +4,7 @@
 // red text for Remove actions, and JetBrains Mono reserved strictly for file paths and CLI args.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { api, Emulator, IgdbCredentials, Platform, PlatformConfig, RaCredentials, ScanDir } from "../api";
+import { api, Emulator, IgdbCredentials, isMacOS, Platform, PlatformConfig, RaCredentials, ScanDir } from "../api";
 import { BottomPromptBar } from "../components/TopBar";
 import { usePad } from "../input";
 import { useStore } from "../store";
@@ -23,7 +23,7 @@ const MAKER_GROUPS = ["Nintendo", "Sony", "Sega", "Microsoft", "Other"] as const
 
 function shortenPath(p: string): string {
   if (!p) return "";
-  const homeMatch = p.replace(/^\/home\/[^/]+/, "~");
+  const homeMatch = p.replace(/^\/(?:home|Users)\/[^/]+/, "~");
   if (homeMatch.length <= 44) return homeMatch;
   const parts = homeMatch.split("/");
   if (parts.length <= 3) return homeMatch;
@@ -33,6 +33,7 @@ function shortenPath(p: string): string {
 function formatKindLabel(kind: Emulator["kind"]): string {
   if (kind === "appimage") return "AppImage";
   if (kind === "flatpak") return "Flatpak";
+  if (kind === "app") return "App Bundle";
   return "Binary";
 }
 
@@ -166,7 +167,9 @@ export const SettingsView: React.FC<{ initialSection?: SectionId }> = ({
 
   const handleAddEmulatorDir = () => {
     openFileBrowser({
-      title: "Select Folder Containing Emulator AppImages / Binaries",
+      title: isMacOS
+        ? "Select Folder Containing Emulator Apps / Binaries"
+        : "Select Folder Containing Emulator AppImages / Binaries",
       pickMode: "dir",
       onPick: async (path) => {
         const next = Array.from(new Set([...emuDirs, path]));
@@ -327,7 +330,11 @@ export const SettingsView: React.FC<{ initialSection?: SectionId }> = ({
                     <strong>Steam library integration</strong>
                     <p>
                       Detect installed games from{" "}
-                      <code>~/.local/share/Steam/steamapps/libraryfolders.vdf</code>
+                      <code>
+                        {isMacOS
+                          ? "~/Library/Application Support/Steam/steamapps/libraryfolders.vdf"
+                          : "~/.local/share/Steam/steamapps/libraryfolders.vdf"}
+                      </code>
                     </p>
                   </div>
                   <ToggleSwitch
@@ -406,8 +413,10 @@ export const SettingsView: React.FC<{ initialSection?: SectionId }> = ({
                 <div>
                   <h2>Emulators</h2>
                   <p>
-                    Standalone binaries, Flatpaks, AppImages, and RetroArch profiles (
-                    {emulators.length}).
+                    {isMacOS
+                      ? "macOS App Bundles, standalone binaries, and RetroArch profiles"
+                      : "Standalone binaries, Flatpaks, AppImages, and RetroArch profiles"}{" "}
+                    ({emulators.length}).
                   </p>
                 </div>
                 <div className="head-actions">
@@ -670,7 +679,9 @@ export const SettingsView: React.FC<{ initialSection?: SectionId }> = ({
                   <div className="setting-row-info">
                     <strong>Summon launcher with Xbox Guide button</strong>
                     <p>
-                      Bring Henosis to the foreground from anywhere on your desktop via KWin DBus.
+                      {isMacOS
+                        ? "Bring Henosis to the foreground from anywhere on macOS."
+                        : "Bring Henosis to the foreground from anywhere on your desktop via KWin DBus."}
                     </p>
                   </div>
                   <ToggleSwitch
@@ -726,8 +737,17 @@ export const SettingsView: React.FC<{ initialSection?: SectionId }> = ({
                   <div className="setting-row-info">
                     <strong>Start Henosis at login</strong>
                     <p>
-                      Write an XDG autostart entry at{" "}
-                      <code>~/.config/autostart/henosis-launcher.desktop</code>.
+                      {isMacOS ? (
+                        <>
+                          Write a LaunchAgent plist at{" "}
+                          <code>~/Library/LaunchAgents/com.hyrox.henosis.plist</code>.
+                        </>
+                      ) : (
+                        <>
+                          Write an XDG autostart entry at{" "}
+                          <code>~/.config/autostart/henosis-launcher.desktop</code>.
+                        </>
+                      )}
                     </p>
                   </div>
                   <ToggleSwitch
@@ -1056,25 +1076,37 @@ export const SettingsView: React.FC<{ initialSection?: SectionId }> = ({
                   }
                 >
                   <option value="binary">Native Binary</option>
-                  <option value="appimage">AppImage</option>
-                  <option value="flatpak">Flatpak Application ID</option>
+                  {isMacOS ? (
+                    <option value="app">macOS App Bundle (.app)</option>
+                  ) : (
+                    <>
+                      <option value="appimage">AppImage</option>
+                      <option value="flatpak">Flatpak Application ID</option>
+                    </>
+                  )}
                 </select>
               </label>
 
               <label className="full-span">
-                <span>Executable path (or Flatpak ID)</span>
+                <span>{isMacOS ? "Executable or .app bundle path" : "Executable path (or Flatpak ID)"}</span>
                 <div className="input-with-btn">
                   <input
                     className="mono-input"
                     value={editingEmu.exec}
-                    placeholder="/usr/bin/dolphin-emu or org.DolphinEmu.dolphin-emu"
+                    placeholder={
+                      isMacOS
+                        ? "/Applications/Dolphin.app or /opt/homebrew/bin/mgba-qt"
+                        : "/usr/bin/dolphin-emu or org.DolphinEmu.dolphin-emu"
+                    }
                     onChange={(e) => setEditingEmu({ ...editingEmu, exec: e.target.value })}
                   />
                   <button
                     className="btn-ghost btn-sm"
                     onClick={() =>
                       openFileBrowser({
-                        title: "Pick Emulator Executable / AppImage",
+                        title: isMacOS
+                          ? "Pick Emulator .app Bundle / Executable"
+                          : "Pick Emulator Executable / AppImage",
                         pickMode: "file",
                         onPick: (p) => setEditingEmu({ ...editingEmu, exec: p }),
                       })

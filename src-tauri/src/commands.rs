@@ -533,11 +533,16 @@ pub fn list_dir(path: Option<String>, show_files: bool, show_hidden: bool) -> R<
                 return None;
             }
             let p = d.path();
-            let is_dir = p.is_dir();
+            #[cfg(target_os = "macos")]
+            let is_app_bundle = p.is_dir() && name.to_ascii_lowercase().ends_with(".app");
+            #[cfg(not(target_os = "macos"))]
+            let is_app_bundle = false;
+
+            let is_dir = p.is_dir() && !is_app_bundle;
             if !is_dir && !show_files {
                 return None;
             }
-            let size = if is_dir { 0 } else { d.metadata().map(|m| m.len()).unwrap_or(0) };
+            let size = if is_dir || is_app_bundle { 0 } else { d.metadata().map(|m| m.len()).unwrap_or(0) };
             Some(DirEntry { name, path: p.to_string_lossy().to_string(), is_dir, size })
         })
         .collect();
@@ -567,11 +572,30 @@ pub fn get_places() -> Vec<Place> {
             }
         }
     }
-    let user = std::env::var("USER").unwrap_or_default();
-    for base in [format!("/run/media/{user}"), "/mnt".into(), "/media".into()] {
-        if let Ok(rd) = std::fs::read_dir(&base) {
+    #[cfg(target_os = "macos")]
+    {
+        let apps = Path::new("/Applications");
+        if apps.is_dir() {
+            out.push(Place { name: "Applications".into(), path: "/Applications".into() });
+        }
+        if let Ok(rd) = std::fs::read_dir("/Volumes") {
             for d in rd.flatten().filter(|d| d.path().is_dir()) {
-                out.push(Place { name: d.file_name().to_string_lossy().to_string(), path: d.path().to_string_lossy().to_string() });
+                let p = d.path();
+                if p.canonicalize().ok().as_deref() == Some(Path::new("/")) {
+                    continue;
+                }
+                out.push(Place { name: d.file_name().to_string_lossy().to_string(), path: p.to_string_lossy().to_string() });
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let user = std::env::var("USER").unwrap_or_default();
+        for base in [format!("/run/media/{user}"), "/mnt".into(), "/media".into()] {
+            if let Ok(rd) = std::fs::read_dir(&base) {
+                for d in rd.flatten().filter(|d| d.path().is_dir()) {
+                    out.push(Place { name: d.file_name().to_string_lossy().to_string(), path: d.path().to_string_lossy().to_string() });
+                }
             }
         }
     }
@@ -593,23 +617,71 @@ pub fn save_app_settings(state: State<AppState>, settings: AppSettings) -> R<()>
     state.db.lock().kv_set("app_settings", &settings).map_err(e)
 }
 
+#[cfg(target_os = "macos")]
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
+}
+
+#[cfg(target_os = "macos")]
+fn launch_agent_plist(exe: &Path) -> String {
+    let exe_escaped = xml_escape(&exe.to_string_lossy());
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.hyrox.henosis</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{exe_escaped}</string>
+        <string>--background</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
+"#
+    )
+}
+
 fn set_autostart(enabled: bool) -> std::io::Result<()> {
-    let Some(cfg) = dirs::config_dir() else { return Ok(()) };
-    let file = cfg.join("autostart/henosis-launcher.desktop");
-    if enabled {
-        std::fs::create_dir_all(file.parent().unwrap())?;
-        let exe = std::env::current_exe()?;
-        std::fs::write(
-            &file,
-            format!(
-                "[Desktop Entry]\nType=Application\nName=Henosis Launcher\nExec=\"{}\" --background\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
-                exe.display()
-            ),
-        )?;
-    } else if file.exists() {
-        std::fs::remove_file(file)?;
+    #[cfg(target_os = "macos")]
+    {
+        let Some(home) = dirs::home_dir() else { return Ok(()) };
+        let file = home.join("Library/LaunchAgents/com.hyrox.henosis.plist");
+        if enabled {
+            std::fs::create_dir_all(file.parent().unwrap())?;
+            let exe = std::env::current_exe()?;
+            std::fs::write(&file, launch_agent_plist(&exe))?;
+        } else if file.exists() {
+            std::fs::remove_file(file)?;
+        }
+        return Ok(());
     }
-    Ok(())
+    #[cfg(not(target_os = "macos"))]
+    {
+        let Some(cfg) = dirs::config_dir() else { return Ok(()) };
+        let file = cfg.join("autostart/henosis-launcher.desktop");
+        if enabled {
+            std::fs::create_dir_all(file.parent().unwrap())?;
+            let exe = std::env::current_exe()?;
+            std::fs::write(
+                &file,
+                format!(
+                    "[Desktop Entry]\nType=Application\nName=Henosis Launcher\nExec=\"{}\" --background\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
+                    exe.display()
+                ),
+            )?;
+        } else if file.exists() {
+            std::fs::remove_file(file)?;
+        }
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -698,7 +770,8 @@ pub fn open_external_url(url: String) -> R<()> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("Only http/https URLs supported".into());
     }
-    std::process::Command::new("xdg-open")
+    let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    std::process::Command::new(opener)
         .arg(&url)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -706,4 +779,18 @@ pub fn open_external_url(url: String) -> R<()> {
         .spawn()
         .map_err(e)?;
     Ok(())
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generates_valid_launch_agent_plist() {
+        let plist = launch_agent_plist(Path::new("/Applications/Henosis & <Launcher>.app/Contents/MacOS/henosis-launcher"));
+        assert!(plist.contains("<string>com.hyrox.henosis</string>"));
+        assert!(plist.contains("/Applications/Henosis &amp; &lt;Launcher&gt;.app/Contents/MacOS/henosis-launcher"));
+        assert!(plist.contains("<string>--background</string>"));
+        assert!(plist.contains("<true/>"));
+    }
 }

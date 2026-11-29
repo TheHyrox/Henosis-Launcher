@@ -102,6 +102,9 @@ pub fn build(state: &AppState, game: &Game) -> Result<CommandSpec, String> {
     if game.source == "steam" {
         let appid = game.steam_app_id.ok_or("Missing Steam app id")?;
         let url = format!("steam://rungameid/{appid}");
+        #[cfg(target_os = "macos")]
+        let (program, args) = ("open".to_string(), vec![url]);
+        #[cfg(not(target_os = "macos"))]
         let (program, args) = if emulators::which("steam").is_some() {
             ("steam".to_string(), vec![url])
         } else if emulators::flatpak_apps().contains("com.valvesoftware.Steam") {
@@ -117,8 +120,15 @@ pub fn build(state: &AppState, game: &Game) -> Result<CommandSpec, String> {
         let p = Path::new(&game.path);
         let lower = game.path.to_lowercase();
         let mut args: Vec<String> = Vec::new();
-        let program = if lower.ends_with(".exe") || lower.ends_with(".bat") {
-            let runner = ["umu-run", "wine"].into_iter().find(|r| emulators::which(r).is_some())
+        let program = if lower.ends_with(".app") && cfg!(target_os = "macos") {
+            if let Some(bin) = emulators::resolve_macos_app_executable(p) {
+                bin.to_string_lossy().to_string()
+            } else {
+                args.extend(["-W".to_string(), game.path.clone()]);
+                "open".to_string()
+            }
+        } else if lower.ends_with(".exe") || lower.ends_with(".bat") {
+            let runner = ["umu-run", "wine", "wine64"].into_iter().find(|r| emulators::which(r).is_some())
                 .ok_or("Windows executables need umu-run or wine installed")?;
             args.push(game.path.clone());
             runner.to_string()
@@ -358,16 +368,26 @@ fn wait_until_emulator_window_ready(root_pid: u32, stop: &AtomicBool) {
 }
 
 fn process_tree_has_gpu_or_display(root_pid: u32) -> bool {
-    let Ok(fds) = std::fs::read_dir(format!("/proc/{root_pid}/fd")) else { return false };
-    for fd in fds.flatten() {
-        if let Ok(link) = std::fs::read_link(fd.path()) {
-            let s = link.to_string_lossy();
-            if s.contains("/dev/dri/render") || s.contains("/dev/dri/card") || s.contains("wayland") {
-                return true;
+    #[cfg(target_os = "macos")]
+    {
+        let Ok(out) = Command::new("lsappinfo").args(["info", "-only", "pid", &root_pid.to_string()]).output() else {
+            return false;
+        };
+        return out.status.success() && String::from_utf8_lossy(&out.stdout).contains(&root_pid.to_string());
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let Ok(fds) = std::fs::read_dir(format!("/proc/{root_pid}/fd")) else { return false };
+        for fd in fds.flatten() {
+            if let Ok(link) = std::fs::read_link(fd.path()) {
+                let s = link.to_string_lossy();
+                if s.contains("/dev/dri/render") || s.contains("/dev/dri/card") || s.contains("wayland") {
+                    return true;
+                }
             }
         }
+        false
     }
-    false
 }
 
 /// Wait for a Steam game: keep the launcher in front until the game process actually spawns,
@@ -397,20 +417,48 @@ fn track_steam(app: &AppHandle, appid: u32, stop: &AtomicBool, hide: bool) {
     }
 }
 
-/// Processes belonging to a running Steam game (identified by the SteamAppId env var).
-pub fn steam_pids(appid: u32) -> Vec<u32> {
+#[cfg(target_os = "macos")]
+fn parse_ps_steam_pids(ps_output: &str, appid: u32) -> Vec<u32> {
     let needle = format!("SteamAppId={appid}");
     let mut pids = Vec::new();
-    let Ok(rd) = std::fs::read_dir("/proc") else { return pids };
-    for e in rd.flatten() {
-        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else { continue };
-        if let Ok(env) = std::fs::read(format!("/proc/{pid}/environ")) {
-            if env.split(|b| *b == 0).any(|kv| kv == needle.as_bytes()) {
-                pids.push(pid);
-            }
+    for line in ps_output.lines() {
+        let trimmed = line.trim_start();
+        let Some((pid_str, rest)) = trimmed.split_once(char::is_whitespace) else { continue };
+        let Ok(pid) = pid_str.parse::<u32>() else { continue };
+        if rest.split_whitespace().any(|tok| tok == needle) {
+            pids.push(pid);
         }
     }
     pids
+}
+
+/// Processes belonging to a running Steam game (identified by the SteamAppId env var).
+pub fn steam_pids(appid: u32) -> Vec<u32> {
+    #[cfg(target_os = "macos")]
+    {
+        let Ok(out) = Command::new("ps").args(["eww", "-A", "-o", "pid=,command="]).output() else {
+            return Vec::new();
+        };
+        if !out.status.success() {
+            return Vec::new();
+        }
+        return parse_ps_steam_pids(&String::from_utf8_lossy(&out.stdout), appid);
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let needle = format!("SteamAppId={appid}");
+        let mut pids = Vec::new();
+        let Ok(rd) = std::fs::read_dir("/proc") else { return pids };
+        for e in rd.flatten() {
+            let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else { continue };
+            if let Ok(env) = std::fs::read(format!("/proc/{pid}/environ")) {
+                if env.split(|b| *b == 0).any(|kv| kv == needle.as_bytes()) {
+                    pids.push(pid);
+                }
+            }
+        }
+        pids
+    }
 }
 
 fn running_targets(running: &RunningGame) -> Vec<String> {
@@ -559,3 +607,15 @@ pub fn restore_overrides(journal: &Path) {
 }
 
 pub type RunningSlot = Mutex<Option<RunningGame>>;
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_ps_steam_pids() {
+        let sample = "  123 /Applications/Steam.app/Contents/MacOS/steam_osx\n  456 /Users/u/game SteamAppId=12345 PATH=/usr/bin\n  789 /Users/u/other SteamAppId=123456\n";
+        assert_eq!(parse_ps_steam_pids(sample, 12345), vec![456]);
+        assert_eq!(parse_ps_steam_pids(sample, 99999), Vec::<u32>::new());
+    }
+}

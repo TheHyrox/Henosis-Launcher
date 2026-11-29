@@ -299,6 +299,9 @@ export function initInputBus() {
   );
 
   window.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) {
+      return;
+    }
     if (!lastPad.connected && lastInputType !== "keyboard") {
       lastInputType = "keyboard";
       updateCursorVisibility();

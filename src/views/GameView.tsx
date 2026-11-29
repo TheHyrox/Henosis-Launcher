@@ -23,6 +23,7 @@ import {
   Game,
   GameMetadataUpdate,
   GameSettings,
+  isMacOS,
   LaunchPreview,
   mediaSrc,
   MetadataCandidate,
@@ -543,29 +544,31 @@ export const GameView: React.FC<{ gameId: number; initialTab?: TabId }> = ({
       onClear: () => updateSettings({ configOverrides: null }),
     });
 
-    rows.push({
-      id: "gamemode",
-      group: "Performance & Linux Wrappers",
-      label: "Feral GameMode (gamemoderun)",
-      hint: "Request CPU performance governor boost while playing",
-      valueLabel: fmtBool(s.gamemode, "Off"),
-      isOverridden: Boolean(s.gamemode),
-      onStep: (dir) => updateSettings({ gamemode: cycle(triBool, s.gamemode ?? null, dir) }),
-      onActivate: () => updateSettings({ gamemode: !s.gamemode }),
-      onClear: () => updateSettings({ gamemode: null }),
-    });
+    if (!isMacOS) {
+      rows.push({
+        id: "gamemode",
+        group: "Performance & Linux Wrappers",
+        label: "Feral GameMode (gamemoderun)",
+        hint: "Request CPU performance governor boost while playing",
+        valueLabel: fmtBool(s.gamemode, "Off"),
+        isOverridden: Boolean(s.gamemode),
+        onStep: (dir) => updateSettings({ gamemode: cycle(triBool, s.gamemode ?? null, dir) }),
+        onActivate: () => updateSettings({ gamemode: !s.gamemode }),
+        onClear: () => updateSettings({ gamemode: null }),
+      });
 
-    rows.push({
-      id: "mangohud",
-      group: "Performance & Linux Wrappers",
-      label: "MangoHud Telemetry Overlay",
-      hint: "Show FPS, frame-time graph, and GPU/CPU stats in-game",
-      valueLabel: fmtBool(s.mangohud, "Off"),
-      isOverridden: Boolean(s.mangohud),
-      onStep: (dir) => updateSettings({ mangohud: cycle(triBool, s.mangohud ?? null, dir) }),
-      onActivate: () => updateSettings({ mangohud: !s.mangohud }),
-      onClear: () => updateSettings({ mangohud: null }),
-    });
+      rows.push({
+        id: "mangohud",
+        group: "Performance & Linux Wrappers",
+        label: "MangoHud Telemetry Overlay",
+        hint: "Show FPS, frame-time graph, and GPU/CPU stats in-game",
+        valueLabel: fmtBool(s.mangohud, "Off"),
+        isOverridden: Boolean(s.mangohud),
+        onStep: (dir) => updateSettings({ mangohud: cycle(triBool, s.mangohud ?? null, dir) }),
+        onActivate: () => updateSettings({ mangohud: !s.mangohud }),
+        onClear: () => updateSettings({ mangohud: null }),
+      });
+    }
 
     return rows;
   }, [game, preview, compatibleEmulators, cores, isSteamGame, presets]);

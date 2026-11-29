@@ -198,9 +198,18 @@ fn md5_of(path: &str) -> Option<String> {
     if len == 0 || len > 512 * 1024 * 1024 || !std::path::Path::new(path).is_file() {
         return None;
     }
-    let out = Command::new("md5sum").arg(path).output().ok()?;
-    let s = String::from_utf8_lossy(&out.stdout);
-    s.split_whitespace().next().map(|h| h.to_lowercase())
+    #[cfg(target_os = "macos")]
+    {
+        let out = Command::new("md5").args(["-q", path]).output().ok()?;
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_lowercase();
+        (!s.is_empty()).then_some(s)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let out = Command::new("md5sum").arg(path).output().ok()?;
+        let s = String::from_utf8_lossy(&out.stdout);
+        s.split_whitespace().next().map(|h| h.to_lowercase())
+    }
 }
 
 fn normalize(t: &str) -> String {

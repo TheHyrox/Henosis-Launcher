@@ -1,11 +1,11 @@
 # Henosis Launcher
 
-> **Universal controller-first PC gaming hub and 3D physical console collection for Linux.**  
-> *Notice: Henosis Launcher is currently in active development and is built exclusively for Linux (CachyOS / KDE Wayland).*
+> **Universal controller-first PC gaming hub and 3D physical console collection for Linux and macOS.**  
+> *Notice: Henosis Launcher is in active development and targets Linux (CachyOS / KDE Wayland) and macOS (Apple Silicon & Intel).*
 
 ---
 
-![Linux Only](https://img.shields.io/badge/Platform-Linux%20Only-blue?style=for-the-badge&logo=linux)
+![Platforms](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS-blue?style=for-the-badge)
 ![Status](https://img.shields.io/badge/Status-In%20Active%20Development-orange?style=for-the-badge)
 ![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8D8?style=for-the-badge&logo=tauri&logoColor=white)
 ![Rust](https://img.shields.io/badge/Backend-Rust-dea584?style=for-the-badge&logo=rust)
@@ -95,17 +95,17 @@ To guarantee compatibility, per-game configuration, and controller-first integra
 ## System Requirements
 
 > [!IMPORTANT]
-> **Henosis Launcher currently targets Linux only.** Testing and primary development are performed on **CachyOS / Arch Linux with KDE Plasma Wayland**.
+> **Henosis Launcher supports Linux and macOS.** Primary Linux development is performed on **CachyOS / Arch Linux with KDE Plasma Wayland**, and macOS builds target **macOS 11+ (Apple Silicon & Intel)**.
 
-- **Operating System:** Linux (Arch, CachyOS, Fedora, Ubuntu 24.04+, or other modern distros)
-- **Display Server:** Wayland (recommended) or X11
-- **Gamepad:** Xbox Wireless / USB Controller (or any gamepad recognized by `gilrs` / Linux evdev)
+- **Operating System:**
+  - **Linux:** Arch, CachyOS, Fedora, Ubuntu 24.04+, or other modern distros (Wayland recommended, or X11)
+  - **macOS:** macOS 11.0+ (Big Sur or later)
+- **Gamepad:** Xbox Wireless / USB Controller (or any gamepad recognized by `gilrs` via Linux evdev or macOS IOKit/GCController)
 - **Build Tools:**
   - `rustc` and `cargo` (Rust 1.78+)
   - `node` (v18+) and `npm`
-  - `webkit2gtk-4.1` system libraries
-  - `spectacle` (optional, used by test bridge for Wayland screenshots)
-  - `qdbus6` / `qdbus` (optional, for KWin focus management)
+  - **Linux:** `webkit2gtk-4.1` system libraries, `spectacle` (optional, for Wayland screenshots), `qdbus6`/`qdbus` (optional, for KWin focus management)
+  - **macOS:** Xcode Command Line Tools (`xcode-select --install`)
 
 ---
 
@@ -129,10 +129,13 @@ npm run tauri dev
 
 ### 3. Build Production Binary
 ```bash
-# Builds optimized standalone Linux binary (AppImage, deb, or rpm)
+# Builds optimized standalone bundle (.app/.dmg on macOS, AppImage/deb/rpm on Linux)
 npm run tauri build
+
+# Or build and relaunch the live app via the cross-platform reload script
+npm run reload
 ```
-The compiled binary will be placed in `src-tauri/target/release/henosis-launcher`.
+On Linux, the compiled binary is placed in `src-tauri/target/release/henosis-launcher`. On macOS, the `.app` bundle is placed in `src-tauri/target/release/bundle/macos/Henosis Launcher.app`.
 
 ---
 

@@ -18,6 +18,8 @@ pub struct Preset {
     pub flatpaks: &'static [&'static str],
     /// Lowercase filename prefixes for AppImages.
     pub appimages: &'static [&'static str],
+    /// Lowercase bundle name prefixes for macOS .app bundles.
+    pub macos_apps: &'static [&'static str],
     pub args: &'static str,
     /// Generic settings this emulator can receive from the launcher.
     pub supports: &'static [&'static str],
@@ -26,100 +28,100 @@ pub struct Preset {
 }
 
 macro_rules! preset {
-    ($id:expr, $name:expr, [$($p:expr),*], [$($b:expr),*], [$($f:expr),*], [$($a:expr),*], $args:expr, [$($s:expr),*], $notes:expr, $url:expr) => {
+    ($id:expr, $name:expr, [$($p:expr),*], [$($b:expr),*], [$($f:expr),*], [$($a:expr),*], [$($m:expr),*], $args:expr, [$($s:expr),*], $notes:expr, $url:expr) => {
         Preset { id: $id, name: $name, platforms: &[$($p),*], binaries: &[$($b),*], flatpaks: &[$($f),*],
-                 appimages: &[$($a),*], args: $args, supports: &[$($s),*], notes: $notes, url: $url }
+                 appimages: &[$($a),*], macos_apps: &[$($m),*], args: $args, supports: &[$($s),*], notes: $notes, url: $url }
     };
 }
 
 pub static PRESETS: &[Preset] = &[
     preset!("duckstation", "DuckStation", ["psx"],
-        ["duckstation-qt", "duckstation"], ["org.duckstation.DuckStation"], ["duckstation"],
+        ["duckstation-qt", "duckstation"], ["org.duckstation.DuckStation"], ["duckstation"], ["duckstation"],
         "{settings} -batch -- {rom}", ["fullscreen", "bootMode", "advanced"],
         "DuckStation keeps its own per-game settings (Game Properties); the launcher controls fullscreen, boot mode, and batch mode.",
         "https://github.com/stenzek/duckstation"),
     preset!("pcsx2", "PCSX2", ["ps2"],
-        ["pcsx2-qt", "pcsx2"], ["net.pcsx2.PCSX2"], ["pcsx2"],
+        ["pcsx2-qt", "pcsx2"], ["net.pcsx2.PCSX2"], ["pcsx2"], ["pcsx2"],
         "{settings} -batch -- {rom}", ["fullscreen", "bootMode", "advanced"],
         "PCSX2 stores per-game settings in its gamesettings folder; use Config Overrides or launch arguments for full control.",
         "https://github.com/PCSX2/pcsx2"),
     preset!("rpcs3", "RPCS3", ["ps3"],
-        ["rpcs3"], ["net.rpcs3.RPCS3"], ["rpcs3"],
+        ["rpcs3"], ["net.rpcs3.RPCS3"], ["rpcs3"], ["rpcs3"],
         "--no-gui {settings} {rom}", ["fullscreen", "advanced"],
         "Launches with --no-gui; supports --fullscreen and raw CLI arguments (e.g. --config /path/custom.yml).",
         "https://github.com/RPCS3/rpcs3"),
     preset!("ppsspp", "PPSSPP", ["psp"],
-        ["PPSSPPSDL", "ppsspp", "PPSSPPQt", "ppsspp-sdl", "ppsspp-qt"], ["org.ppsspp.PPSSPP"], ["ppsspp"],
+        ["PPSSPPSDL", "ppsspp", "PPSSPPQt", "ppsspp-sdl", "ppsspp-qt"], ["org.ppsspp.PPSSPP"], ["ppsspp"], ["ppsspp", "ppssppsdl"],
         "{settings} {rom}", ["fullscreen", "graphicsApi", "resolutionScale", "advanced"], "",
         "https://github.com/hrydgard/ppsspp"),
     preset!("vita3k", "Vita3K", ["psvita"],
-        ["Vita3K", "vita3k"], [], ["vita3k"],
+        ["Vita3K", "vita3k"], [], ["vita3k"], ["vita3k"],
         "{settings} {rom}", ["fullscreen", "advanced"],
         "Installed titles are launched by title id (-r). Unrecognised items are passed as a path.",
         "https://github.com/Vita3K/Vita3K"),
     preset!("gambatte", "Gambatte", ["gb", "gbc"],
-        ["gambatte_qt", "gambatte_sdl", "gambatte"], [], ["gambatte"],
+        ["gambatte_qt", "gambatte_sdl", "gambatte"], [], ["gambatte"], ["gambatte"],
         "{settings} {rom}", ["advanced"], "",
         "https://github.com/BenHetherington/gambatte"),
     preset!("mgba", "mGBA", ["gba"],
-        ["mgba-qt", "mgba"], ["io.mgba.mGBA"], ["mgba"],
+        ["mgba-qt", "mgba"], ["io.mgba.mGBA"], ["mgba"], ["mgba"],
         "{settings} {rom}", ["fullscreen", "resolutionScale", "advanced"], "",
         "https://github.com/mgba-emu/mgba"),
     preset!("melonds", "melonDS", ["nds"],
-        ["melonDS", "melonds"], ["net.kuribo64.melonDS"], ["melonds"],
+        ["melonDS", "melonds"], ["net.kuribo64.melonDS"], ["melonds"], ["melonds"],
         "{settings} {rom}",
         ["fullscreen", "screenLayout", "screenRotation", "swapScreens", "screenGap", "bootMode", "resolutionScale", "graphicsApi", "scalingFilter", "vsync", "raHardcore", "advanced"],
         "Custom Henosis build with direct CLI flags for layout, sizing, rotation, screen gap/swap, OpenGL scale, RetroAchievements, and pre-configured SDL gamepad support.",
         "https://github.com/TheHyrox/melonDS"),
     preset!("azahar", "Azahar", ["n3ds"],
-        ["azahar", "azahar-qt"], ["org.azahar_emu.Azahar"], ["azahar"],
+        ["azahar", "azahar-qt"], ["org.azahar_emu.Azahar"], ["azahar"], ["azahar"],
         "{settings} {rom}",
         ["fullscreen", "screenLayout", "screenRotation", "swapScreens", "screenGap", "resolutionScale", "graphicsApi", "scalingFilter", "aspectRatio", "vsync", "render3d", "cpuOverclock", "advanced"],
         "Custom Henosis build with direct CLI flags for layout, rotation, screen swap, resolution scale, 3D mode, and pre-configured SDL gamepad support.",
         "https://github.com/azahar-emu/azahar"),
     preset!("eden", "Eden", ["switch"],
-        ["eden", "eden-cli"], ["dev.eden_emu.eden"], ["eden"],
+        ["eden", "eden-cli"], ["dev.eden_emu.eden"], ["eden"], ["eden"],
         "{settings} -g {rom}", ["fullscreen", "dockedMode", "resolutionScale", "scalingFilter", "advanced"], "",
         "https://git.eden-emu.dev/eden-emu/eden"),
     preset!("litchii", "Litchii", ["switch2", "switch"],
-        ["litchii", "Litchii", "lichii", "Lichii"], [], ["litchii", "lichii"],
+        ["litchii", "Litchii", "lichii", "Lichii"], [], ["litchii", "lichii"], ["litchii", "lichii"],
         "{settings} {rom}", ["fullscreen", "advanced"],
         "Nintendo Switch 2 emulator (also compatible with Nintendo Switch titles).",
         "https://github.com/zortos293/Lichii"),
     preset!("mesen", "Mesen", ["nes"],
-        ["Mesen", "mesen"], [], ["mesen"],
+        ["Mesen", "mesen"], [], ["mesen"], ["mesen"],
         "{settings} {rom}", ["fullscreen", "advanced"], "",
         "https://github.com/nesdev-org/MesenCE"),
     preset!("snes9x", "Snes9x", ["snes"],
-        ["snes9x-gtk", "snes9x"], ["com.snes9x.Snes9x"], ["snes9x"],
+        ["snes9x-gtk", "snes9x"], ["com.snes9x.Snes9x"], ["snes9x"], ["snes9x"],
         "{settings} {rom}", ["fullscreen", "advanced"], "",
         "https://github.com/snes9xgit/snes9x"),
     preset!("project64", "Project64", ["n64"],
-        ["Project64", "project64"], [], ["project64"],
+        ["Project64", "project64"], [], ["project64"], ["project64"],
         "{settings} {rom}", ["advanced"],
         "Windows emulator; can be pointed to a Wine / Proton wrapper script.",
         "https://github.com/project64/project64"),
     preset!("dolphin", "Dolphin", ["gc", "wii"],
-        ["dolphin-emu", "dolphin-emu-nogui"], ["org.DolphinEmu.dolphin-emu"], ["dolphin"],
+        ["dolphin-emu", "dolphin-emu-nogui"], ["org.DolphinEmu.dolphin-emu"], ["dolphin"], ["dolphin"],
         "-b {settings} -e {rom}",
         ["graphicsApi", "resolutionScale", "vsync", "aspectRatio", "fullscreen", "cpuOverclock", "render3d", "advanced"],
         "Settings are applied through Dolphin -C overrides (never written to your global config). Advanced: System.Section.Key=Value.",
         "https://github.com/dolphin-emu/dolphin"),
     preset!("cemu", "Cemu", ["wiiu"],
-        ["cemu", "Cemu"], ["info.cemu.Cemu"], ["cemu"],
+        ["cemu", "Cemu"], ["info.cemu.Cemu"], ["cemu"], ["cemu"],
         "{settings} -g {rom}", ["fullscreen", "advanced"], "",
         "https://github.com/cemu-project/Cemu"),
     preset!("xemu", "xemu", ["xbox"],
-        ["xemu"], ["app.xemu.xemu"], ["xemu"],
+        ["xemu"], ["app.xemu.xemu"], ["xemu"], ["xemu"],
         "{settings} -dvd_path {rom}", ["fullscreen", "advanced"],
         "Requires your own MCPX boot ROM, flash BIOS and HDD image configured inside xemu.",
         "https://github.com/xemu-project/xemu"),
     preset!("xenia", "Xenia", ["xbox360"],
-        ["xenia_canary", "xenia-canary", "xenia"], [], ["xenia"],
+        ["xenia_canary", "xenia-canary", "xenia"], [], ["xenia"], ["xenia"],
         "{settings} {rom}", ["fullscreen", "advanced"],
         "The Linux build is experimental; you can also point this to a Wine wrapper script.",
         "https://github.com/xenia-project/xenia"),
-    preset!("custom", "Custom Emulator", [], [], [], [], "{rom}", ["advanced"],
+    preset!("custom", "Custom Emulator", [], [], [], [], [], "{rom}", ["advanced"],
         "Any executable. Tokens: {rom} {path} {rom_dir} {rom_stem} {bios} {serial} {settings}.",
         ""),
 ];
@@ -166,6 +168,17 @@ pub fn default_cores_dirs(emu: &Emulator) -> Vec<PathBuf> {
     if let Some(d) = &emu.cores_dir {
         dirs_out.push(PathBuf::from(d));
     }
+    #[cfg(target_os = "macos")]
+    {
+        if emu.exec.to_ascii_lowercase().ends_with(".app") {
+            dirs_out.push(PathBuf::from(&emu.exec).join("Contents/Resources/cores"));
+        }
+        if let Some(home) = dirs::home_dir() {
+            dirs_out.push(home.join("Library/Application Support/RetroArch/cores"));
+            dirs_out.push(home.join("Applications/RetroArch.app/Contents/Resources/cores"));
+        }
+        dirs_out.push(PathBuf::from("/Applications/RetroArch.app/Contents/Resources/cores"));
+    }
     if let Some(home) = dirs::home_dir() {
         if emu.kind == "flatpak" {
             dirs_out.push(home.join(".var/app/org.libretro.RetroArch/config/retroarch/cores"));
@@ -177,14 +190,19 @@ pub fn default_cores_dirs(emu: &Emulator) -> Vec<PathBuf> {
     dirs_out
 }
 
+fn core_suffix() -> &'static str {
+    if cfg!(target_os = "macos") { "_libretro.dylib" } else { "_libretro.so" }
+}
+
 /// List installed RetroArch core names for an emulator entry.
 pub fn installed_cores(emu: &Emulator) -> Vec<String> {
     let mut set = HashSet::new();
+    let suffix = core_suffix();
     for d in default_cores_dirs(emu) {
         if let Ok(rd) = std::fs::read_dir(d) {
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().to_string();
-                if let Some(core) = n.strip_suffix("_libretro.so") {
+                if let Some(core) = n.strip_suffix(suffix) {
                     set.insert(core.to_string());
                 }
             }
@@ -196,7 +214,8 @@ pub fn installed_cores(emu: &Emulator) -> Vec<String> {
 }
 
 fn find_core(emu: &Emulator, name: &str) -> Option<PathBuf> {
-    default_cores_dirs(emu).into_iter().map(|d| d.join(format!("{name}_libretro.so"))).find(|p| p.is_file())
+    let filename = format!("{name}{}", core_suffix());
+    default_cores_dirs(emu).into_iter().map(|d| d.join(&filename)).find(|p| p.is_file())
 }
 
 // ── Detection ───────────────────────────────────────────────────────────────
@@ -214,6 +233,7 @@ fn make(preset: &Preset, exec: String, kind: &str) -> Emulator {
     let label = match kind {
         "flatpak" => format!("{} (Flatpak)", preset.name),
         "appimage" => format!("{} (AppImage)", preset.name),
+        "app" => format!("{} (App)", preset.name),
         _ => preset.name.to_string(),
     };
     Emulator {
@@ -235,21 +255,71 @@ fn is_executable(p: &Path) -> bool {
     p.is_file() && p.metadata().map(|m| m.permissions().mode() & 0o111 != 0).unwrap_or(false)
 }
 
+pub fn resolve_macos_app_executable(app_path: &Path) -> Option<PathBuf> {
+    let macos_dir = app_path.join("Contents/MacOS");
+    if !macos_dir.is_dir() {
+        return None;
+    }
+    let plist = app_path.join("Contents/Info.plist");
+    if plist.is_file() {
+        if let Ok(out) = std::process::Command::new("plutil")
+            .args(["-extract", "CFBundleExecutable", "raw", "-o", "-"])
+            .arg(&plist)
+            .output()
+        {
+            if out.status.success() {
+                let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                if !name.is_empty() {
+                    let candidate = macos_dir.join(name);
+                    if is_executable(&candidate) {
+                        return Some(candidate);
+                    }
+                }
+            }
+        }
+    }
+    std::fs::read_dir(&macos_dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| is_executable(p))
+}
+
 pub fn which(bin: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).map(|d| d.join(bin)).find(|p| is_executable(p))
+    if let Some(path) = std::env::var_os("PATH") {
+        if let Some(found) = std::env::split_paths(&path).map(|d| d.join(bin)).find(|p| is_executable(p)) {
+            return Some(found);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        for dir in ["/opt/homebrew/bin", "/usr/local/bin"] {
+            let candidate = Path::new(dir).join(bin);
+            if is_executable(&candidate) {
+                return Some(candidate);
+            }
+        }
+    }
+    None
 }
 
 pub fn flatpak_apps() -> HashSet<String> {
-    std::process::Command::new("flatpak")
-        .args(["list", "--app", "--columns=application"])
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).lines().map(|l| l.trim().to_string()).collect())
-        .unwrap_or_default()
+    #[cfg(target_os = "macos")]
+    {
+        HashSet::new()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        std::process::Command::new("flatpak")
+            .args(["list", "--app", "--columns=application"])
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).lines().map(|l| l.trim().to_string()).collect())
+            .unwrap_or_default()
+    }
 }
 
-/// Scan PATH, Flatpak and the given folders (plus common AppImage folders) for known emulators.
+/// Scan PATH, Flatpak / macOS .app bundles, and the given folders for known emulators.
 pub fn detect(extra_dirs: &[String]) -> Vec<Emulator> {
     let mut found: Vec<Emulator> = Vec::new();
     let mut seen_exec = HashSet::new();
@@ -269,12 +339,47 @@ pub fn detect(extra_dirs: &[String]) -> Vec<Emulator> {
         }
     }
 
+    // macOS .app bundles
+    #[cfg(target_os = "macos")]
+    {
+        let home = dirs::home_dir().unwrap_or_default();
+        let mut app_dirs: Vec<PathBuf> = extra_dirs.iter().map(PathBuf::from).collect();
+        app_dirs.push(PathBuf::from("/Applications"));
+        app_dirs.push(home.join("Applications"));
+        for dir in app_dirs.iter().filter(|d| d.is_dir()) {
+            let mut it = walkdir::WalkDir::new(dir).max_depth(2).follow_links(true).into_iter();
+            while let Some(Ok(e)) = it.next() {
+                if !e.file_type().is_dir() {
+                    continue;
+                }
+                let name = e.file_name().to_string_lossy().to_string();
+                let lower = name.to_ascii_lowercase();
+                if lower.ends_with(".app") {
+                    let stem = lower.trim_end_matches(".app");
+                    let path = e.path();
+                    if resolve_macos_app_executable(path).is_some() {
+                        for p in PRESETS {
+                            if p.macos_apps.iter().any(|prefix| stem.starts_with(prefix)) {
+                                push(make(p, path.to_string_lossy().to_string(), "app"), &mut found);
+                                break;
+                            }
+                        }
+                    }
+                    it.skip_current_dir();
+                }
+            }
+        }
+    }
+
     // Flatpaks
-    let flatpaks = flatpak_apps();
-    for p in PRESETS {
-        for f in p.flatpaks {
-            if flatpaks.contains(*f) {
-                push(make(p, f.to_string(), "flatpak"), &mut found);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let flatpaks = flatpak_apps();
+        for p in PRESETS {
+            for f in p.flatpaks {
+                if flatpaks.contains(*f) {
+                    push(make(p, f.to_string(), "flatpak"), &mut found);
+                }
             }
         }
     }
@@ -313,7 +418,8 @@ pub fn detect(extra_dirs: &[String]) -> Vec<Emulator> {
             }
         }
     }
-    // Second pass: AppImages
+    // Second pass: AppImages (Linux)
+    #[cfg(not(target_os = "macos"))]
     for dir in search.iter().filter(|d| d.is_dir()) {
         for e in walkdir::WalkDir::new(dir).max_depth(3).follow_links(true).into_iter().flatten() {
             if !e.file_type().is_file() && !e.file_type().is_symlink() {
@@ -696,7 +802,16 @@ pub fn build_command(emu: &Emulator, ctx: &BuildContext) -> Result<CommandSpec, 
                 settings_args.extend(["--vsync".into(), if vsync { "true" } else { "false" }.into()]);
             }
             if let Some(home) = dirs::home_dir() {
-                let toml_path = home.join(".config/melonDS/melonDS.toml");
+                let mut candidates = vec![home.join(".config/melonDS/melonDS.toml")];
+                #[cfg(target_os = "macos")]
+                if let Some(cfg) = dirs::config_dir() {
+                    candidates.push(cfg.join("melonDS/melonDS.toml"));
+                }
+                let toml_path = candidates
+                    .iter()
+                    .find(|p| p.exists())
+                    .cloned()
+                    .unwrap_or_else(|| candidates.last().unwrap().clone());
                 let mut updates = Vec::new();
                 if let Some(layout) = s.screen_layout.as_deref() {
                     match layout {
@@ -811,7 +926,17 @@ pub fn build_command(emu: &Emulator, ctx: &BuildContext) -> Result<CommandSpec, 
             }
             if let Some(home) = dirs::home_dir() {
                 let emu_name = if emu.preset == "lime3ds" { "lime3ds" } else { "azahar-emu" };
-                let config_base = home.join(format!(".config/{emu_name}"));
+                let mut config_bases = vec![home.join(format!(".config/{emu_name}"))];
+                #[cfg(target_os = "macos")]
+                if let Some(cfg) = dirs::config_dir() {
+                    config_bases.push(cfg.join(if emu.preset == "lime3ds" { "Lime3DS" } else { "Azahar" }));
+                    config_bases.push(cfg.join(emu_name));
+                }
+                let config_base = config_bases
+                    .iter()
+                    .find(|p| p.is_dir())
+                    .cloned()
+                    .unwrap_or_else(|| config_bases.last().unwrap().clone());
                 let mut updates = Vec::new();
 
                 if s.screen_layout.as_deref() != Some("separate") {
@@ -882,7 +1007,16 @@ pub fn build_command(emu: &Emulator, ctx: &BuildContext) -> Result<CommandSpec, 
             }
             if let Some(home) = dirs::home_dir() {
                 let emu_name = emu.preset.as_str();
-                let config_base = home.join(format!(".config/{emu_name}"));
+                let mut config_bases = vec![home.join(format!(".config/{emu_name}"))];
+                #[cfg(target_os = "macos")]
+                if let Some(cfg) = dirs::config_dir() {
+                    config_bases.push(cfg.join(emu_name));
+                }
+                let config_base = config_bases
+                    .iter()
+                    .find(|p| p.is_dir())
+                    .cloned()
+                    .unwrap_or_else(|| config_bases.last().unwrap().clone());
                 let portable_dir = Path::new(&emu.exec).parent().unwrap_or(Path::new("")).join(emu_name);
                 let mut updates = Vec::new();
 
@@ -1035,23 +1169,26 @@ pub fn build_command(emu: &Emulator, ctx: &BuildContext) -> Result<CommandSpec, 
         args.extend(shell_split(extra));
     }
 
-    // Base program (Flatpak needs `flatpak run` and filesystem access to the game folder)
-    let (program, mut full_args) = match emu.kind.as_str() {
-        "flatpak" => {
-            let mut a = vec!["run".to_string()];
-            if !rom_dir.is_empty() {
-                let dir = if path.is_dir() { game.path.clone() } else { rom_dir.clone() };
-                a.push(format!("--filesystem={dir}:ro"));
-            }
-            if emu.preset == "retroarch" && !core_path.is_empty() {
-                if let Some(d) = Path::new(&core_path).parent() {
-                    a.push(format!("--filesystem={}:ro", d.to_string_lossy()));
-                }
-            }
-            a.push(emu.exec.clone());
-            ("flatpak".to_string(), a)
+    // Base program (Flatpak needs `flatpak run`; macOS .app bundles resolve to their inner binary)
+    let (program, mut full_args) = if emu.kind == "flatpak" {
+        let mut a = vec!["run".to_string()];
+        if !rom_dir.is_empty() {
+            let dir = if path.is_dir() { game.path.clone() } else { rom_dir.clone() };
+            a.push(format!("--filesystem={dir}:ro"));
         }
-        _ => (emu.exec.clone(), vec![]),
+        if emu.preset == "retroarch" && !core_path.is_empty() {
+            if let Some(d) = Path::new(&core_path).parent() {
+                a.push(format!("--filesystem={}:ro", d.to_string_lossy()));
+            }
+        }
+        a.push(emu.exec.clone());
+        ("flatpak".to_string(), a)
+    } else if emu.kind == "app" || emu.exec.to_ascii_lowercase().ends_with(".app") {
+        let bin = resolve_macos_app_executable(Path::new(&emu.exec))
+            .ok_or_else(|| format!("No executable found inside macOS app bundle: {}", emu.exec))?;
+        (bin.to_string_lossy().to_string(), vec![])
+    } else {
+        (emu.exec.clone(), vec![])
     };
     full_args.extend(args);
 
@@ -1237,4 +1374,34 @@ fn update_toml_file(path: &Path, updates: &[(&str, &str, &str)]) -> std::io::Res
         let _ = std::fs::create_dir_all(parent);
     }
     std::fs::write(path, lines.join("\n") + "\n")
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn resolves_macos_app_executable_from_info_plist() {
+        let dir = std::env::temp_dir().join(format!("henosis-test-app-{}.app", std::process::id()));
+        let macos = dir.join("Contents/MacOS");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&macos).unwrap();
+        let bin = macos.join("MyEmu");
+        std::fs::write(&bin, "#!/bin/sh\nexit 0\n").unwrap();
+        let mut perms = std::fs::metadata(&bin).unwrap().permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&bin, perms).unwrap();
+        std::fs::write(
+            dir.join("Contents/Info.plist"),
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>MyEmu</string></dict></plist>"#,
+        )
+        .unwrap();
+
+        let resolved = resolve_macos_app_executable(&dir);
+        assert_eq!(resolved.as_deref(), Some(bin.as_path()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
